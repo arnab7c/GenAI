@@ -1,0 +1,110 @@
+import os
+import yaml
+import logging
+
+from dotenv import load_dotenv
+
+def get_config():
+    load_dotenv()
+
+    # Load base.yaml configuration
+    config_path = os.path.join("..", "configs", "base.yaml")
+    with open(config_path, "r") as file:
+        config = yaml.safe_load(file)
+
+    return config
+
+def get_raw_data_directory()->str:
+    """
+    Returns the directory where raw source files are located
+    Returns:
+        raw data directory
+    Raises:
+        ValueError: If raw_data value not exist in base.yaml
+    """
+    config = get_config()
+    data_dir = config.get("paths",{}).get("raw_data","")
+    if data_dir == "":
+        raise ValueError("No data_dir provided")
+    return data_dir
+
+def get_log_dir():
+    """
+    Returns the directory where logs are stored and create log directory if it doesn't exist
+    Returns:
+        log directory
+    Raises:
+        ValueError: If log_dir value not exist in base.yaml
+    """
+    config = get_config()
+    log_dir = config.get("paths",{}).get("log_dir","")
+    if log_dir != "":
+        os.makedirs(os.path.join("..", log_dir), exist_ok=True)
+    else:
+        raise ValueError("No log_dir provided")
+    return log_dir
+
+def set_logger(log_file:str):
+    """
+    Set log file with consistent logging structure
+    Args:
+        log_file(str): log file name
+    Returns:
+        None
+    Raises:
+        None
+    """
+    log_dir = get_log_dir()
+    log_file = os.path.join("..", log_dir, log_file)
+    logging.basicConfig(
+        filename=log_file,
+        level=logging.INFO,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    )
+
+
+def get_splitter():
+    config = get_config()
+    splitter = config.get("ingestion",{}).get("splitter","")
+    if splitter == "":
+        raise ValueError("No splitter provided")
+    return splitter
+
+def get_chunk_size(splitter:str):
+    config = get_config()
+    chunk_size = config.get("ingestion",{}).get(splitter,"").get("chunk_size",100)
+    return chunk_size
+
+def get_chunk_overlap(splitter:str):
+    config = get_config()
+    chunk_overlap = config.get("ingestion",{}).get(splitter,"").get("chunk_overlap",10)
+    return chunk_overlap
+
+def get_embedding_type():
+    config = get_config()
+    embedding_type = config.get("embeddings",{}).get("provider","")
+    if embedding_type == "":
+        raise ValueError("No embedding_type provided")
+    return embedding_type
+
+def get_model_name(embedding_type):
+    config = get_config()
+    model_name = config.get(embedding_type,{}).get("model_name","")
+    if model_name == "":
+        raise ValueError("No model_name provided")
+    return model_name
+
+def get_vector_db():
+    config = get_config()
+    vector_db = config.get("vector_store",{}).get("backend","")
+    if vector_db == "":
+        raise ValueError("No vector_store provided")
+    return vector_db
+
+def get_vector_dir(dbType:str):
+    config = get_config()
+    vector_dir = config.get("vector_store",{}).get("dbType").get("persist_directory","")
+    if vector_dir == "":
+        raise ValueError("No vector_dir provided")
+    return vector_dir
+

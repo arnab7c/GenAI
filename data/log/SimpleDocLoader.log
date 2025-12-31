@@ -1,0 +1,19 @@
+2025-12-31 01:38:00,161 - root - INFO - Document Loaded. Total Pages: 6
+2025-12-31 01:38:00,161 - root - INFO - Document Split into 30 smaller chunks.
+2025-12-31 01:38:00,174 - sentence_transformers.SentenceTransformer - INFO - Use pytorch device_name: mps
+2025-12-31 01:38:00,174 - sentence_transformers.SentenceTransformer - INFO - Load pretrained SentenceTransformer: sentence-transformers/all-MiniLM-L6-v2
+2025-12-31 01:38:01,263 - chromadb.telemetry.product.posthog - INFO - Anonymized telemetry enabled. See                     https://docs.trychroma.com/telemetry for more information.
+2025-12-31 01:38:01,465 - root - INFO - Knowledge stored in Chroma.
+2025-12-31 01:40:15,873 - root - INFO - Starting SimpleDocLoader.
+2025-12-31 01:40:16,053 - root - INFO - Document Loaded. Total Pages: 6
+2025-12-31 01:40:16,053 - root - INFO - Document Split into 30 smaller chunks.
+2025-12-31 01:40:16,066 - sentence_transformers.SentenceTransformer - INFO - Use pytorch device_name: mps
+2025-12-31 01:40:16,066 - sentence_transformers.SentenceTransformer - INFO - Load pretrained SentenceTransformer: sentence-transformers/all-MiniLM-L6-v2
+2025-12-31 01:40:17,232 - chromadb.telemetry.product.posthog - INFO - Anonymized telemetry enabled. See                     https://docs.trychroma.com/telemetry for more information.
+2025-12-31 01:40:38,020 - root - INFO - Starting SimpleDocLoader.
+2025-12-31 01:40:38,204 - root - INFO - Document Loaded. Total Pages: 6
+2025-12-31 01:40:38,204 - root - INFO - Document Split into 30 smaller chunks.
+2025-12-31 01:40:38,217 - sentence_transformers.SentenceTransformer - INFO - Use pytorch device_name: mps
+2025-12-31 01:40:38,217 - sentence_transformers.SentenceTransformer - INFO - Load pretrained SentenceTransformer: sentence-transformers/all-MiniLM-L6-v2
+2025-12-31 01:40:39,336 - chromadb.telemetry.product.posthog - INFO - Anonymized telemetry enabled. See                     https://docs.trychroma.com/telemetry for more information.
+2025-12-31 01:40:39,528 - root - INFO - Knowledge stored in Chroma.
