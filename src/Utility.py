@@ -23,10 +23,17 @@ def get_raw_data_directory()->str:
         ValueError: If raw_data value not exist in base.yaml
     """
     config = get_config()
-    data_dir = config.get("paths",{}).get("raw_data","")
+    data_dir = config.get("paths",{}).get("raw_data_dir","")
     if data_dir == "":
         raise ValueError("No data_dir provided")
     return data_dir
+
+def get_base_dir():
+    config = get_config()
+    base_dir = config.get("paths",{}).get("base_dir","")
+    if base_dir == "":
+        raise ValueError("No base_dir provided")
+    return base_dir
 
 def get_log_dir():
     """
@@ -37,9 +44,10 @@ def get_log_dir():
         ValueError: If log_dir value not exist in base.yaml
     """
     config = get_config()
+    base_dir = get_base_dir()
     log_dir = config.get("paths",{}).get("log_dir","")
     if log_dir != "":
-        os.makedirs(os.path.join("..", log_dir), exist_ok=True)
+        os.makedirs(os.path.join(base_dir, log_dir), exist_ok=True)
     else:
         raise ValueError("No log_dir provided")
     return log_dir
@@ -54,8 +62,9 @@ def set_logger(log_file:str):
     Raises:
         None
     """
+    base_dir = get_base_dir()
     log_dir = get_log_dir()
-    log_file = os.path.join("..", log_dir, log_file)
+    log_file = os.path.join(base_dir,log_dir, log_file)
     logging.basicConfig(
         filename=log_file,
         level=logging.INFO,
@@ -89,7 +98,7 @@ def get_embedding_type():
 
 def get_model_name(embedding_type):
     config = get_config()
-    model_name = config.get(embedding_type,{}).get("model_name","")
+    model_name = config.get("embeddings",{}).get(embedding_type,{}).get("model_name","")
     if model_name == "":
         raise ValueError("No model_name provided")
     return model_name
@@ -103,8 +112,9 @@ def get_vector_db():
 
 def get_vector_dir(dbType:str):
     config = get_config()
-    vector_dir = config.get("vector_store",{}).get("dbType").get("persist_directory","")
+    base_dir = get_base_dir()
+    vector_dir = config.get("vector_store",{}).get(dbType).get("persist_directory","")
     if vector_dir == "":
         raise ValueError("No vector_dir provided")
-    return vector_dir
+    return os.path.join(base_dir,vector_dir)
 

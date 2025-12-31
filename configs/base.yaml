@@ -3,8 +3,9 @@ app:
   seed: 42
 
 paths:
-  raw_data: "data/raw"
-  processed_data: "data/processed"
+  base_dir: "/Users/papai/PycharmProjects/GenAI/"
+  raw_data_dir: "data/raw"
+  processed_data_dir: "data/processed"
   index_dir: "data/index"
   log_dir: "data/log"
 
@@ -26,13 +27,13 @@ embeddings:
 vector_store:
   backend: "chroma"   # chroma | faiss | elastic | pgvector
   chroma:
-    persist_directory: "data/indexes/chroma"
+    persist_directory: "data/index/chroma"
   faiss:
-    persist_directory: "data/indexes/faiss"
+    persist_directory: "data/index/faiss"
   elastic:
-    persist_directory: "data/indexes/elastic"
+    persist_directory: "data/index/elastic"
   pgvector:
-    persist_directory: "data/indexes/pgvector"
+    persist_directory: "data/index/pgvector"
 
 retrieval:
   top_k: 3

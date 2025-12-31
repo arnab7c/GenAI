@@ -1,16 +1,10 @@
-# This is a sample Python script.
-
-# Press ⌃R to execute it or replace it with your code.
-# Press Double ⇧ to search everywhere for classes, files, tool windows, actions, and settings.
-
-
-def print_hi(name):
-    # Use a breakpoint in the code line below to debug your script.
-    print(f'Hi, {name}')  # Press ⌘F8 to toggle the breakpoint.
-
-
+from Ingestion import Ingestion
+import logging
 # Press the green button in the gutter to run the script.
 if __name__ == '__main__':
-    Ingestion("HYD_Ticket.pdf","PDF")
+    try:
+        Ingestion("HYD_Ticket.pdf","PDF")
+    except ValueError as e:
+        logging.error("An exception happened during data ingestion.")
 
 # See PyCharm help at https://www.jetbrains.com/help/pycharm/
