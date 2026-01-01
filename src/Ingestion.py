@@ -17,18 +17,19 @@ class Ingestion:
         log_file = "Ingestion.log"
         Utility.set_logger(log_file)
         logging.info("Starting Ingestion module.")
+        logging.info(f"Source file: {self.source_file}")
 
         if source_file_type == "PDF":
             documentList = self.pdf_loader()
         else:
             raise ValueError("Unknown file source type")
-
         docChunks = self.splitter(documentList)
         self.vectorizer(docChunks)
 
     def pdf_loader(self) -> list:
         data_dir = Utility.get_raw_data_directory()
-        loader = PyPDFLoader(os.path.join("..", data_dir, self.source_file))
+        base_dir = Utility.get_base_dir()
+        loader = PyPDFLoader(os.path.join(base_dir, data_dir, self.source_file))
         documentList = loader.load()
         logging.info(f"Document Loaded. Total Pages: {len(documentList)}")
         return documentList
@@ -53,7 +54,8 @@ class Ingestion:
         vector_db_type = Utility.get_vector_db()
         persist_dir = Utility.get_vector_dir(vector_db_type)
         if vector_db_type == "chroma":
-            Chroma.from_documents(documents=docChunks, embedding=embeddings, persist_directory=persist_dir)
+            Chroma.from_documents(documents=docChunks, embedding=embeddings,
+                                  collection_name="GENAI",persist_directory=persist_dir)
             logging.info("Knowledge stored in Chroma.")
         else:
             raise ValueError("Unknown vector db type")

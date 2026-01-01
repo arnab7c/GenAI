@@ -71,7 +71,6 @@ def set_logger(log_file:str):
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     )
 
-
 def get_splitter():
     config = get_config()
     splitter = config.get("ingestion",{}).get("splitter","")
@@ -117,4 +116,29 @@ def get_vector_dir(dbType:str):
     if vector_dir == "":
         raise ValueError("No vector_dir provided")
     return os.path.join(base_dir,vector_dir)
+
+def get_llm_provider():
+    config = get_config()
+    llm_model = config.get("generation",{}).get("provider","")
+    if llm_model == "":
+        raise ValueError("No llm provider configured.")
+    return llm_model
+
+def get_temperature(llm_provider:str):
+    config = get_config()
+    temperature = config.get("generation",{}).get(llm_provider,{}).get("temperature",0)
+    return temperature
+
+def get_llm_model(llm_provider:str):
+    config = get_config()
+    llm_model = config.get("generation",{}).get(llm_provider,{}).get("model_name","")
+    if llm_model == "":
+        raise ValueError("No llm model provided")
+    return llm_model
+
+def get_llm_max_retries(llm_provider:str):
+    config = get_config()
+    max_retries = config.get("generation",{}).get(llm_provider,{}).get("max_retries",1)
+    return max_retries
+
 
