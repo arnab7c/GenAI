@@ -4,9 +4,9 @@ from langchain_classic.chains import RetrievalQA,ConversationalRetrievalChain
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
 from langchain_chroma import Chroma
-from langchain_core.prompts import PromptTemplate
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 # from langchain_core.runnables.history import RunnableWithMessageHistory
-# from langchain_community.chat_message_histories import ChatMessageHistory
+from langchain_community.chat_message_histories import ChatMessageHistory
 
 import Utility
 
@@ -17,14 +17,9 @@ class Retriever:
         logging.info("Starting Retriever module.")
         print("Welcome to the Chatbot!")
         print("Type 'quit' to exit the chat.")
-        rag_chain = self.set_rag_chain()
-        while True:
-            prompt = input("Enter your prompt: ")
-            if prompt.lower() == 'quit':
-                print("Thank you for using the Chatbot. Goodbye!")
-                break
-            response = rag_chain.invoke(prompt)
-            print(f"\nR2D2 => ",response["result"])
+        self.rag_chain = self.set_rag_chain()
+        self.chat_bot()
+
 
     def set_llm(self):
         llm_provider = Utility.get_llm_provider()
@@ -62,16 +57,17 @@ class Retriever:
 
         R2D2: """
 
-        PROMPT = PromptTemplate(
-            template=prompt_template, input_variables=["context", "question"]
-        )
+        PROMPT = ChatPromptTemplate.from_messages([
+            ("system", "You are a helpful assistant."),
+            MessagesPlaceholder(variable_name="history"), # Placeholder for chat history
+            ("human", "{input}"),
+        ])
 
 
         rag_chain = RetrievalQA.from_chain_type(
             llm=llm,
             chain_type="stuff",
             retriever=vectorstore.as_retriever(),
-            # prompt=PROMPT,
         )
 
         # rag_chain = ConversationalRetrievalChain.from_llm(
@@ -82,7 +78,17 @@ class Retriever:
         # )
         return rag_chain
 
-    # # Chatbot function
-    # def chatbot(self,query):
-    #     response = self.rag_chain({"question": query})
-    #     return response['answer']
+
+    def get_session_history(session_id: str) -> ChatMessageHistory:
+    # Create a history store (e.g., in-memory for testing)
+    # In a real app, you'd fetch this from a DB using session_id
+        return ChatMessageHistory() # This is an in-memory store
+
+    def chat_bot(self):
+        while True:
+            prompt = input("Enter your prompt: ")
+            if prompt.lower() == 'quit':
+                print("Thank you for using the Chatbot. Goodbye!")
+                break
+            response = self.rag_chain.invoke(prompt)
+            print(f"\nR2D2 => ",response["result"])
