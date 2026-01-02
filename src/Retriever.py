@@ -4,9 +4,9 @@ from langchain_classic.chains import RetrievalQA,ConversationalRetrievalChain
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
 from langchain_chroma import Chroma
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.prompts import PromptTemplate
 # from langchain_core.runnables.history import RunnableWithMessageHistory
-from langchain_community.chat_message_histories import ChatMessageHistory
+# from langchain_community.chat_message_histories import ChatMessageHistory
 
 import Utility
 
@@ -31,6 +31,7 @@ class Retriever:
             temperature=temperature,
         )
         return llm
+
 
     def set_rag_chain(self):
         llm = self.set_llm()
@@ -57,32 +58,37 @@ class Retriever:
 
         R2D2: """
 
-        PROMPT = ChatPromptTemplate.from_messages([
-            ("system", "You are a helpful assistant."),
-            MessagesPlaceholder(variable_name="history"), # Placeholder for chat history
-            ("human", "{input}"),
-        ])
-
+        prompt = PromptTemplate(
+            template=prompt_template,
+            input_variables=["context", "question"],
+        )
 
         rag_chain = RetrievalQA.from_chain_type(
             llm=llm,
             chain_type="stuff",
             retriever=vectorstore.as_retriever(),
+            chain_type_kwargs={
+                "prompt": prompt
+            },
+            return_source_documents=True,
         )
 
-        # rag_chain = ConversationalRetrievalChain.from_llm(
-        #     llm=llm,
-        #     retriever=vectorstore.as_retriever(),
-        #     memory=memory,
-        #     combine_docs_chain_kwargs={"prompt": PROMPT}
+        # chain = prompt | llm | vectorstore
+        #
+        # rag_chain = RunnableWithMessageHistory((
+        #     chain,
+        #     self.get_session_history,
+        #     input_messages_key="input",
+        #     history_messages_key="history",
+        #     history_factory_config={"session_id": "configurable"}
         # )
+
         return rag_chain
 
 
-    def get_session_history(session_id: str) -> ChatMessageHistory:
-    # Create a history store (e.g., in-memory for testing)
-    # In a real app, you'd fetch this from a DB using session_id
-        return ChatMessageHistory() # This is an in-memory store
+    # def get_session_history(session_id: str) -> ChatMessageHistory:
+    # # Create a history store (e.g., in-memory for testing)
+    #     return ChatMessageHistory() # This is an in-memory store
 
     def chat_bot(self):
         while True:
