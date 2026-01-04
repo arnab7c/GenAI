@@ -1,26 +1,36 @@
 import logging
 import os
-from langchain_classic.chains import RetrievalQA,ConversationalRetrievalChain
+from langchain_classic.chains import RetrievalQA, ConversationalRetrievalChain
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
 from langchain_chroma import Chroma
 from langchain_core.prompts import PromptTemplate
 # from langchain_core.runnables.history import RunnableWithMessageHistory
 # from langchain_community.chat_message_histories import ChatMessageHistory
+from threading import Event
+import asyncio
 
-import Utility
+import src.Utility as Utility
+
+logger = Utility.setup_logger("Retriever.log")
 
 class Retriever:
     def __init__(self):
-        log_file = "Retriever.log"
-        Utility.set_logger(log_file)
-        logging.info("Starting Retriever module.")
-        print("Welcome to the Chatbot!")
-        print("Type 'quit' to exit the chat.")
+        logger.info("Starting Retriever module.")
         self.rag_chain = self.set_rag_chain()
-        self.chat_bot()
 
+    def __call__(self,stop_event:Event = None):
 
+        self.stop_event = stop_event
+
+        if self.stop_event.is_set():
+            logger.info("Stopped before ingestion start")
+            return
+        logger.info("Starting Retriever module.")
+
+# =====================================================
+#
+# =====================================================
     def set_llm(self):
         llm_provider = Utility.get_llm_provider()
         llm_model = Utility.get_llm_model(llm_provider)
@@ -32,7 +42,9 @@ class Retriever:
         )
         return llm
 
-
+# =====================================================
+#
+# =====================================================
     def set_rag_chain(self):
         llm = self.set_llm()
         embedding = Utility.get_embedding_type()
@@ -73,28 +85,34 @@ class Retriever:
             return_source_documents=True,
         )
 
-        # chain = prompt | llm | vectorstore
-        #
-        # rag_chain = RunnableWithMessageHistory((
-        #     chain,
-        #     self.get_session_history,
-        #     input_messages_key="input",
-        #     history_messages_key="history",
-        #     history_factory_config={"session_id": "configurable"}
-        # )
-
         return rag_chain
 
+# =====================================================
+# Test Code For Console Chat
+# =====================================================
+#     def chat_bot(self):
+#         while True:
+#             prompt = input("Enter your prompt: ")
+#             if prompt.lower() == 'quit':
+#                 print("Thank you for using the Chatbot. Goodbye!")
+#                 break
+#             response = self.rag_chain.invoke(prompt)
+#             print(f"\nR2D2 => ",response["result"])
 
-    # def get_session_history(session_id: str) -> ChatMessageHistory:
-    # # Create a history store (e.g., in-memory for testing)
-    #     return ChatMessageHistory() # This is an in-memory store
+# =====================================================
+# ASYNC ENTRY POINT (FastAPI SAFE)
+# =====================================================
+    async def run(self,prompt:str) -> dict:
+        logger.info("Running RAG query", extra={"prompt": prompt})
+        result = await asyncio.to_thread(
+            self.rag_chain,
+            {"query": prompt}
+        )
 
-    def chat_bot(self):
-        while True:
-            prompt = input("Enter your prompt: ")
-            if prompt.lower() == 'quit':
-                print("Thank you for using the Chatbot. Goodbye!")
-                break
-            response = self.rag_chain.invoke(prompt)
-            print(f"\nR2D2 => ",response["result"])
+        return {
+            "answer": result.get("result", ""),
+            "sources": [
+                doc.metadata.get("source")
+                for doc in result.get("source_documents", [])
+            ],
+        }

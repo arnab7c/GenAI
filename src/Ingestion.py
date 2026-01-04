@@ -49,6 +49,9 @@ class Ingestion:
         docChunks = self.splitter(documentList)
         self.vectorizer(docChunks)
 
+# =====================================================
+# PDF loader function
+# =====================================================
     def pdf_loader(self) -> list[Document] | None:
         if self.stop_event.is_set():
             self.logger.info("Stopped before pdf loader start")
@@ -60,6 +63,9 @@ class Ingestion:
         self.logger.info(f"Document Loaded. Total Pages: {len(documentList)}")
         return documentList
 
+# =====================================================
+# Split document in to chunks based on chunk size defined in base.yaml
+# =====================================================
     def splitter(self, documentList:list) -> list[Document] | None:
         if self.stop_event.is_set():
             self.logger.info("Stopped before splitter start")
@@ -77,6 +83,9 @@ class Ingestion:
         self.logger.info(f"Document Split into {len(docChunks)} smaller chunks.")
         return docChunks
 
+# =====================================================
+# Load chunks in vector db
+# =====================================================
     def vectorizer(self, docChunks:list):
         if self.stop_event.is_set():
             self.logger.info("Stopped before vector load start")

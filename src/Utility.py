@@ -2,7 +2,6 @@ import os
 import yaml
 import logging
 
-
 from dotenv import load_dotenv
 
 def get_config():

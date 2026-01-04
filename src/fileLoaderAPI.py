@@ -70,22 +70,23 @@ class FileLoader:
 <!DOCTYPE html>
 <html>
 <head>
-    <title>GEN AI File Ingestion</title>
+    <title>GenAI File Upload</title>
     <style>
         body { font-family: Arial; padding: 40px; }
-        progress { width: 420px; height: 20px; }
+        .file-row { margin-bottom: 12px; }
+        progress { width: 350px; height: 18px; }
     </style>
 </head>
 <body>
 
-<h2>UPLOAD RAW FILES TO TRAIN BOT</h2>
+<h2>Training Module - RAG</h2>
 
 <input type="file" id="files" multiple />
 <br><br>
 
-<button onclick="uploadFiles()" style="margin-left:10px;">Upload</button>
-<progress id="progressBar" value="0" max="100"></progress>
-<span id="progressText">0%</span>
+<button onclick="uploadFiles()">Upload</button>
+
+<div id="fileList"></div>
 
 <p id="status"></p>
 
@@ -97,10 +98,30 @@ function uploadFiles() {
         return;
     }
 
-    const formData = new FormData();
+    const container = document.getElementById("fileList");
+    container.innerHTML = "";
+
+    // Create UI rows
     for (let i = 0; i < files.length; i++) {
-        formData.append("files", files[i]);
+        const row = document.createElement("div");
+        row.className = "file-row";
+        row.innerHTML = `
+            <strong>${files[i].name}</strong><br>
+            <progress id="progress-${i}" value="0" max="100"></progress>
+            <span id="text-${i}">0%</span>
+        `;
+        container.appendChild(row);
     }
+
+    // Upload each file separately
+    for (let i = 0; i < files.length; i++) {
+        uploadSingleFile(files[i], i);
+    }
+}
+
+function uploadSingleFile(file, index) {
+    const formData = new FormData();
+    formData.append("files", file);
 
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/upload", true);
@@ -108,16 +129,16 @@ function uploadFiles() {
     xhr.upload.onprogress = function (event) {
         if (event.lengthComputable) {
             const percent = Math.round((event.loaded / event.total) * 100);
-            document.getElementById("progressBar").value = percent;
-            document.getElementById("progressText").innerText = percent + "%";
+            document.getElementById(`progress-${index}`).value = percent;
+            document.getElementById(`text-${index}`).innerText = percent + "%";
         }
     };
 
     xhr.onload = function () {
         if (xhr.status === 200) {
-            document.getElementById("status").innerText = "Upload successful!";
+            document.getElementById(`text-${index}`).innerText = "Done";
         } else {
-            document.getElementById("status").innerText = "Upload failed!";
+            document.getElementById(`text-${index}`).innerText = "Failed";
         }
     };
 
@@ -126,7 +147,7 @@ function uploadFiles() {
 </script>
 
 <button onclick="stopIngestion()" style="margin-left:10px;color:red;">
-    Quit / Stop
+    Quit/Stop
 </button>
 
 <script>
