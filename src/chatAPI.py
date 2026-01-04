@@ -56,7 +56,15 @@ class ChatService:
         }
 
     def get_history(self):
-        return self.chat_history[-50:]
+        # return self.chat_history[-500:]
+        return [
+            {
+                "role": msg["role"],
+                "message": msg["message"],
+                "sources": []  # hide sources
+            }
+            for msg in self.chat_history[-50:]
+        ]
 
 
 # Singleton service instance
@@ -105,9 +113,9 @@ async function refreshChat() {
         const div = document.createElement("div");
         div.className = "message " + msg.role;
         div.innerHTML = `<strong>${msg.role.toUpperCase()}:</strong> ${msg.message}`;
-        if (msg.sources && msg.sources.length > 0) {
-            div.innerHTML += `<div class="sources">Sources: ${msg.sources.join(", ")}</div>`;
-        }
+        // if (msg.sources && msg.sources.length > 0) {
+        //     div.innerHTML += `<div class="sources">Sources: ${msg.sources.join(", ")}</div>`;
+        // }
         container.prepend(div);
     });
 
