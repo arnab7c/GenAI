@@ -42,7 +42,7 @@ class ChatService:
         self.chat_history.append({
             "role": "r2d2",
             "message": answer,
-            "sources": sources
+            "sources": sources # getting sources but it is supressed in front end
         })
 
         logger.info(
@@ -111,8 +111,14 @@ async function refreshChat() {
 
     data.history.forEach(msg => {
         const div = document.createElement("div");
+        const formattedMessage = msg.message
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/\n/g, "<br>");
+        
         div.className = "message " + msg.role;
-        div.innerHTML = `<strong>${msg.role.toUpperCase()}:</strong> ${msg.message}`;
+        div.innerHTML = `<strong>${msg.role.toUpperCase()}:</strong> ${formattedMessage}`;
         // if (msg.sources && msg.sources.length > 0) {
         //     div.innerHTML += `<div class="sources">Sources: ${msg.sources.join(", ")}</div>`;
         // }
