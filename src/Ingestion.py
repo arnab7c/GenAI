@@ -5,6 +5,7 @@ from langchain_chroma import Chroma
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 import src.Utility as Utility
@@ -87,17 +88,40 @@ class Ingestion:
 # Load chunks in vector db
 # =====================================================
     def vectorizer(self, docChunks:list):
+        global embeddings, model_name
         if self.stop_event.is_set():
             self.logger.info("Stopped before vector load start")
             return
-        embedding = Utility.get_embedding_type()
-        model_name = Utility.get_model_name(embedding)
-        embeddings = HuggingFaceEmbeddings(model_name=model_name)
+        # =====================================================
+        # Embedding Selection
+        # =====================================================
+        embedding_type = Utility.get_embedding_type()
+
+        if embedding_type == "GoogleGenerativeAIEmbeddings":
+            model_name = Utility.get_model_name(embedding_type)
+            embeddings = GoogleGenerativeAIEmbeddings(
+                model="models/text-embedding-004"
+            )
+        elif embedding_type == "HuggingFaceEmbeddings":
+            model_name = Utility.get_model_name(embedding_type)
+            embeddings = HuggingFaceEmbeddings(
+                model_name=model_name
+            )
+        else:
+            self.logger.error("Unknown embedding type provided.")
+
+        self.logger.info(f"Embedding Type: {embedding_type} and Model Used: {model_name}")
+        self.logger.info(f"Embeddings object type: {type(embeddings)}")
+
         vector_db_type = Utility.get_vector_db()
         persist_dir = Utility.get_vector_dir(vector_db_type)
         if vector_db_type == "chroma":
-            Chroma.from_documents(documents=docChunks, embedding=embeddings,
-                                  collection_name="GENAI",persist_directory=persist_dir)
+            Chroma.from_documents(
+                documents=docChunks,
+                embedding=embeddings,
+                collection_name=f"GENAI_{embedding_type}",
+                persist_directory=persist_dir
+            )
             self.logger.info("Knowledge stored in Chroma.")
         else:
             self.logger.error("Unknown vector db type")

@@ -9,6 +9,7 @@ from langchain_chroma import Chroma
 from langchain_classic.chains import RetrievalQA, ConversationalRetrievalChain
 from langchain_core.prompts import PromptTemplate
 from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_ollama import ChatOllama
 from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -61,16 +62,33 @@ class Retriever:
 #
 # =====================================================
     def set_rag_chain(self):
+        global embeddings
         llm = self.set_llm()
-        embedding = Utility.get_embedding_type()
-        model_name = Utility.get_model_name(embedding)
-        embeddings = HuggingFaceEmbeddings(model_name=model_name)
+
+        # =====================================================
+        # Embedding Selection
+        # =====================================================
+        embedding_type = Utility.get_embedding_type()
+
+        if embedding_type == "GoogleGenerativeAIEmbeddings":
+            model_name = Utility.get_model_name(embedding_type)
+            embeddings = GoogleGenerativeAIEmbeddings(
+                model="models/text-embedding-004"
+            )
+        elif embedding_type == "HuggingFaceEmbeddings":
+            model_name = Utility.get_model_name(embedding_type)
+            embeddings = HuggingFaceEmbeddings(
+                model_name=model_name
+            )
+        else:
+            self.logger("Unknown embedding type provided.")
+
         vector_db_type = Utility.get_vector_db()
         persist_dir = Utility.get_vector_dir(vector_db_type)
 
         # set up vector store
         vectorstore = Chroma(
-            collection_name="GENAI",
+            collection_name=f"GENAI_{embedding_type}",
             embedding_function=embeddings,
             persist_directory=persist_dir
         )
