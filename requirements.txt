@@ -2,8 +2,11 @@ pandas
 dotenv
 python-dotenv
 
+#====================================
 # Gen AI module
+#====================================
 langchain==1.2.0
+langchain-core
 langchain-ollama==1.0.1
 langchain-community==0.4.1
 langchain-classic
@@ -11,18 +14,28 @@ ChatOllama==0.2.13
 langchain_text_splitters==1.1.0
 pypdf==6.5.0
 
+#====================================
 #Vector stores
+#====================================
 #chromadb==1.4.0
 #faiss-cpu
 langchain_chroma==1.1.0
 
+#====================================
 #Embeddings
+#====================================
 langchain_huggingface
 sentence-transformers
 #transformers
 
+#====================================
 #API/UI
+#====================================
 fastapi==0.128.0
+uvicorn
+python-multipart==0.0.21
 
+#====================================
 #Testing
+#====================================
 pytest
