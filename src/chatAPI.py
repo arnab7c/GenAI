@@ -109,29 +109,104 @@ async def home():
 <head>
     <title>GenAI-ChatBot</title>
     <style>
-        body { font-family: Arial; padding: 40px; max-width: 700px; margin: auto; }
-        textarea { width: 100%; height: 100px; }
-        #chatContainer { margin-top: 20px; }
-        .message { margin-bottom: 15px; padding: 8px; border-radius: 5px; }
-        .user { background-color: #daf1ff; text-align: right; }
-        .bot { background-color: #f0f0f0; text-align: left; }
-        .sources { font-size: 0.85em; color: #555; margin-top: 5px; }
+        body {
+            font-family: Arial;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            height: 100vh;
+            background-color: #f7f7f7;
+        }
+        #leftPanel {
+            width: 30%;
+            padding: 20px;
+            border-right: 1px solid #ccc;
+            box-sizing: border-box;
+            background-color: #ffffff;
+        }
+        #rightPanel {
+            width: 70%;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            box-sizing: border-box;
+            background-color: #eef2f5;
+        }
+        h3 {
+            margin-top: 0;
+        }
+        textarea {
+            width: 100%;
+            height: 100px;
+            resize: none;
+            padding: 10px;
+            font-size: 14px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
+            font-size: 16px;
+            border-radius: 5px;
+            border: none;
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .chat-message {
+            max-width: 60%;
+            padding: 10px 15px;
+            margin: 5px 0;
+            border-radius: 20px;
+            word-wrap: break-word;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            font-size: 14px;
+        }
+        .user {
+            background-color: #daf1ff;
+            align-self: flex-start;
+            border-bottom-left-radius: 0;
+        }
+        .bot {
+            background-color: #f0f0f0;
+            align-self: flex-end;
+            border-bottom-right-radius: 0;
+        }
+        .thinking {
+            font-style: italic;
+            color: #555;
+        }
+        #rightPanel::-webkit-scrollbar {
+            width: 8px;
+        }
+        #rightPanel::-webkit-scrollbar-thumb {
+            background-color: #ccc;
+            border-radius: 4px;
+        }
     </style>
 </head>
 <body>
 
-<h2>How Can I Help You ??? </h2>
+<div id="leftPanel">
+    <h3>How May I Help You ???</h3>
+    <form id="chatForm">
+        <textarea id="prompt" placeholder="Type your question..."></textarea>
+        <button type="submit">Send</button>
+    </form>
+</div>
 
-<form id="chatForm">
-    <textarea id="prompt" placeholder="Enter your question here"></textarea><br><br>
-    <button type="submit">Send</button>
-</form>
-
-<div id="chatContainer"></div>
+<div id="rightPanel">
+    <!-- Chat messages will appear here -->
+</div>
 
 <script>
-
-window.onload = refreshChat;
+const chatContainer = document.getElementById("rightPanel");
 
 function escapeHtml(str) {
     if (!str) return "";
@@ -139,79 +214,74 @@ function escapeHtml(str) {
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .split("\n").join("<br>");
+        .replace(/\r?\n/g, "<br>");
 }
 
-
 async function refreshChat() {
-    const res = await fetch("/history");
-    const data = await res.json();
-    const container = document.getElementById("chatContainer");
-    container.innerHTML = "";
-    
-    data.history.forEach(msg => {
-        const div = document.createElement("div");
-        
-        const formattedMessage = escapeHtml(msg.message);
-        
-        // map role for styling
-        const roleClass = msg.role === "user" ? "user" : "bot";
-        
-        // display name
-        const displayName = msg.role === "r2d2" ? "R2D2" : "USER";
-        
-        div.className = "message " + roleClass;
-        div.innerHTML = `<strong>${displayName}:</strong> ${formattedMessage}`;
-        
-        container.appendChild(div);
-    });
+    try {
+        const res = await fetch("/history", {cache: "no-store"});
+        const data = await res.json();
 
-    container.scrollTop = container.scrollHeight;
+        chatContainer.innerHTML = "";
+
+        data.history.forEach(msg => {
+            const div = document.createElement("div");
+            div.className = "chat-message " + (msg.role === "r2d2" ? "bot" : "user");
+            const displayName = msg.role === "r2d2" ? "R2D2" : "USER";
+            div.innerHTML = `<strong>${displayName}:</strong><br>${escapeHtml(msg.message)}`;
+            chatContainer.appendChild(div);
+        });
+
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    } catch (err) {
+        console.error("Failed to fetch chat history:", err);
+    }
 }
 
 document.getElementById("chatForm").onsubmit = async function(e) {
     e.preventDefault();
-
-    const prompt = document.getElementById("prompt").value;
+    const promptInput = document.getElementById("prompt");
+    const prompt = promptInput.value.trim();
     if (!prompt) return;
-    
-    const container = document.getElementById("chatContainer");
 
-    // show user message immediately
+    // Show user message immediately
     const userDiv = document.createElement("div");
-    userDiv.className = "message user";
-    userDiv.innerHTML = `<strong>USER:</strong> ${prompt}`;
-    container.appendChild(userDiv);
+    userDiv.className = "chat-message user";
+    userDiv.innerHTML = `<strong>You:</strong><br>${escapeHtml(prompt)}`;
+    chatContainer.appendChild(userDiv);
 
-    // show thinking indicator
+    // Show thinking indicator
     const thinking = document.createElement("div");
     thinking.id = "thinking";
-    thinking.className = "message bot";
-    thinking.innerHTML = "<em>R2D2 is thinking...</em>";
-    container.appendChild(thinking);
+    thinking.className = "chat-message bot thinking";
+    thinking.innerHTML = "R2D2 is thinking...";
+    chatContainer.appendChild(thinking);
 
-    container.scrollTop = container.scrollHeight;
- 
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+
     const formData = new FormData();
     formData.append("prompt", prompt);
-    
-    const res = await fetch("/ask", { method: "POST", body: formData });
-    
-    if (!res.ok) {
-    thinking.remove();
-    alert("Backend error. Check logs.");
-    return;
+
+    try {
+        const res = await fetch("/ask", { method: "POST", body: formData });
+        if (!res.ok) throw new Error("Backend error");
+
+        const data = await res.json();
+        const t = document.getElementById("thinking");
+        if (t) t.remove();
+
+        await refreshChat();
+        promptInput.value = "";
+    } catch (err) {
+        console.error("Error sending prompt:", err);
+        const t = document.getElementById("thinking");
+        if (t) t.remove();
+        alert("Failed to get response from backend.");
     }
-    
-    const t = document.getElementById("thinking");
-    if (t) t.remove();
-
-    const data = await res.json();
-
-    await refreshChat();
-    document.getElementById("prompt").value = "";
 };
 
+// Initial load
+refreshChat();
 </script>
 
 </body>
