@@ -194,7 +194,7 @@ async def home():
 <body>
 
 <div id="leftPanel">
-    <h3>How May I Help You ???</h3>
+    <h3>How May I Help You ?</h3>
     <form id="chatForm">
         <textarea id="prompt" placeholder="Type your question..."></textarea>
         <button type="submit">Send</button>
