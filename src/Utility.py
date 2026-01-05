@@ -40,6 +40,7 @@ def get_base_dir():
     base_dir = config.get("paths",{}).get("base_dir","")
     if base_dir == "":
         raise ValueError("No base_dir provided")
+    os.makedirs(os.path.join(base_dir, base_dir), exist_ok=True)
     return base_dir
 
 
