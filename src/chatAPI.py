@@ -33,16 +33,22 @@ class ChatService:
         logger.info("User prompt - %s",prompt)
 
         # call RAG
-        result = await retriever.run(prompt)
+        async with self.lock:
+            result = await retriever.run(prompt)
 
         answer = result.get("answer", "")
         sources = result.get("sources", [])
 
         # store bot response
+        MAX_HISTORY = 100
+
+        if len(self.chat_history) > MAX_HISTORY:
+            self.chat_history = self.chat_history[-MAX_HISTORY:]
+
         self.chat_history.append({
             "role": "r2d2",
             "message": answer,
-            "sources": sources # getting sources but it is supressed in front end
+            "sources": sources # getting sources but it is suppressed in front end
         })
 
         logger.info(
@@ -107,6 +113,10 @@ async function refreshChat() {
     const res = await fetch("/history");
     const data = await res.json();
     const container = document.getElementById("chatContainer");
+    const thinking = document.createElement("div");
+    thinking.classname = "message bot";
+    thinking.innerHTML = "<em> R2D2 is thinking...</em>"
+    container.prepend(thinking);
     container.innerHTML = "";
 
     data.history.forEach(msg => {
@@ -119,9 +129,9 @@ async function refreshChat() {
         
         div.className = "message " + msg.role;
         div.innerHTML = `<strong>${msg.role.toUpperCase()}:</strong> ${formattedMessage}`;
-        // if (msg.sources && msg.sources.length > 0) {
-        //     div.innerHTML += `<div class="sources">Sources: ${msg.sources.join(", ")}</div>`;
-        // }
+        if (msg.sources && msg.sources.length > 0) {
+             div.innerHTML += `<div class="sources">Sources: ${msg.sources.join(", ")}</div>`;
+         }
         container.prepend(div);
     });
 
