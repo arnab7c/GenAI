@@ -1,17 +1,22 @@
+import os
 import asyncio
 # from langchain_core.runnables.history import RunnableWithMessageHistory
 # from langchain_community.chat_message_histories import ChatMessageHistory
 from threading import Event
 
+from dotenv import load_dotenv
 from langchain_chroma import Chroma
 from langchain_classic.chains import RetrievalQA, ConversationalRetrievalChain
 from langchain_core.prompts import PromptTemplate
 from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_ollama import ChatOllama
+from langchain_google_genai import ChatGoogleGenerativeAI
 
 import src.Utility as Utility
 
 logger = Utility.setup_logger("Retriever.log")
+load_dotenv()
 
 class Retriever:
     def __init__(self):
@@ -28,33 +33,62 @@ class Retriever:
         logger.info("Starting Retriever module.")
 
 # =====================================================
-#
+# Set up LLM Model
 # =====================================================
     def set_llm(self):
         llm_provider = Utility.get_llm_provider()
         llm_model = Utility.get_llm_model(llm_provider)
         temperature = Utility.get_temperature(llm_provider)
+        max_retries = Utility.get_llm_max_retries(llm_provider)
+
+        logger.info("Connected Model :: {}".format(llm_model))
 
         llm = ChatOllama(
             model=llm_model,
             temperature=temperature,
         )
+
+        if llm_provider == "google_genai":
+            llm = ChatGoogleGenerativeAI(
+                model=llm_model,
+                temperature=temperature,
+                timeout=30,
+                max_retries=max_retries,
+            )
+
         return llm
 
 # =====================================================
-#
+# Set up RAG Chain
 # =====================================================
     def set_rag_chain(self):
+        global embeddings
         llm = self.set_llm()
-        embedding = Utility.get_embedding_type()
-        model_name = Utility.get_model_name(embedding)
-        embeddings = HuggingFaceEmbeddings(model_name=model_name)
+
+
+        # Embedding Selection
+        embedding_type = Utility.get_embedding_type()
+
+        if embedding_type == "GoogleGenerativeAIEmbeddings":
+            model_name = Utility.get_model_name(embedding_type)
+            embeddings = GoogleGenerativeAIEmbeddings(
+                model="models/text-embedding-004"
+            )
+        elif embedding_type == "HuggingFaceEmbeddings":
+            model_name = Utility.get_model_name(embedding_type)
+            embeddings = HuggingFaceEmbeddings(
+                model_name=model_name
+            )
+        else:
+            self.logger("Unknown embedding type provided.")
+
+        # Vector DB selection
         vector_db_type = Utility.get_vector_db()
         persist_dir = Utility.get_vector_dir(vector_db_type)
 
-        # set up vector store
+        # set up vector store by dynamically providing collection
         vectorstore = Chroma(
-            collection_name="GENAI",
+            collection_name=f"GENAI_{embedding_type}",
             embedding_function=embeddings,
             persist_directory=persist_dir
         )

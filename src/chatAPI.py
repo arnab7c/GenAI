@@ -1,3 +1,5 @@
+import asyncio
+
 from typing import List, Dict
 
 from fastapi import FastAPI, Form, Request
@@ -17,12 +19,19 @@ logger = setup_logger("Retriever.log")
 class ChatService:
     def __init__(self):
         self.chat_history: List[Dict] = []
+        self.lock = asyncio.Lock()
         logger.info("Starting Chat Session module.")
 
 
     async def ask(self, prompt: str, trace_id: str) -> Dict:
+        """
+             Process a user prompt and return RAG response.
+             Handles both async and sync retriever.run safely.
+        """
+        trace_id = trace_id or "no-trace"
+
         logger.info("Received user prompt",
-                    extra={"trace_id": trace_id or "no-trace", "prompt": prompt})
+                    extra={"trace_id": trace_id, "prompt": prompt})
 
         # store user message
         self.chat_history.append({
@@ -30,26 +39,37 @@ class ChatService:
             "message": prompt,
             "sources": []
         })
-        logger.info("User prompt - %s",prompt)
+
+        # logger.info("User prompt - %s",prompt)
 
         # call RAG
         async with self.lock:
-            result = await retriever.run(prompt)
+            try:
+                # Detect if retriever.run is a coroutine
+                if asyncio.iscoroutinefunction(retriever.run):
+                    result = await retriever.run(prompt)
+                else:
+                    # Run sync function in threadpool to avoid blocking event loop
+                    loop = asyncio.get_event_loop()
+                    result = await loop.run_in_executor(None, retriever.run, prompt)
+
+            except Exception as e:
+                logger.exception("Retriever failed", extra={"trace_id": trace_id})
+                result = {"answer": "Sorry, I couldn't get an answer right now.", "sources": []}
 
         answer = result.get("answer", "")
         sources = result.get("sources", [])
 
         # store bot response
-        MAX_HISTORY = 100
-
-        if len(self.chat_history) > MAX_HISTORY:
-            self.chat_history = self.chat_history[-MAX_HISTORY:]
-
         self.chat_history.append({
             "role": "r2d2",
             "message": answer,
             "sources": sources # getting sources but it is suppressed in front end
         })
+
+        MAX_HISTORY = 100
+        if len(self.chat_history) > MAX_HISTORY:
+            self.chat_history = self.chat_history[-MAX_HISTORY:]
 
         logger.info(
             "RAG response generated",
@@ -60,6 +80,7 @@ class ChatService:
             "answer": answer,
             "sources": sources
         }
+
 
     def get_history(self):
         # return self.chat_history[-500:]
@@ -88,78 +109,178 @@ async def home():
 <head>
     <title>GenAI-ChatBot</title>
     <style>
-        body { font-family: Arial; padding: 40px; max-width: 700px; margin: auto; }
-        textarea { width: 100%; height: 100px; }
-        #chatContainer { margin-top: 20px; }
-        .message { margin-bottom: 15px; padding: 8px; border-radius: 5px; }
-        .user { background-color: #daf1ff; text-align: right; }
-        .bot { background-color: #f0f0f0; text-align: left; }
-        .sources { font-size: 0.85em; color: #555; margin-top: 5px; }
+        body {
+            font-family: Arial;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            height: 100vh;
+            background-color: #f7f7f7;
+        }
+        #leftPanel {
+            width: 30%;
+            padding: 20px;
+            border-right: 1px solid #ccc;
+            box-sizing: border-box;
+            background-color: #ffffff;
+        }
+        #rightPanel {
+            width: 70%;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            box-sizing: border-box;
+            background-color: #eef2f5;
+        }
+        h3 {
+            margin-top: 0;
+        }
+        textarea {
+            width: 100%;
+            height: 100px;
+            resize: none;
+            padding: 10px;
+            font-size: 14px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
+            font-size: 16px;
+            border-radius: 5px;
+            border: none;
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .chat-message {
+            max-width: 60%;
+            padding: 10px 15px;
+            margin: 5px 0;
+            border-radius: 20px;
+            word-wrap: break-word;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            font-size: 14px;
+        }
+        .user {
+            background-color: #daf1ff;
+            align-self: flex-start;
+            border-bottom-left-radius: 0;
+        }
+        .bot {
+            background-color: #f0f0f0;
+            align-self: flex-end;
+            border-bottom-right-radius: 0;
+        }
+        .thinking {
+            font-style: italic;
+            color: #555;
+        }
+        #rightPanel::-webkit-scrollbar {
+            width: 8px;
+        }
+        #rightPanel::-webkit-scrollbar-thumb {
+            background-color: #ccc;
+            border-radius: 4px;
+        }
     </style>
 </head>
 <body>
 
-<h2>How Can I Help You ??? </h2>
+<div id="leftPanel">
+    <h3>How May I Help You ?</h3>
+    <form id="chatForm">
+        <textarea id="prompt" placeholder="Type your question..."></textarea>
+        <button type="submit">Send</button>
+    </form>
+</div>
 
-<form id="chatForm">
-    <textarea id="prompt" placeholder="Enter your question here"></textarea><br><br>
-    <button type="submit">Send</button>
-</form>
-
-<div id="chatContainer"></div>
+<div id="rightPanel">
+    <!-- Chat messages will appear here -->
+</div>
 
 <script>
+const chatContainer = document.getElementById("rightPanel");
+
+function escapeHtml(str) {
+    if (!str) return "";
+    return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+}
+
 async function refreshChat() {
-    const res = await fetch("/history");
-    const data = await res.json();
-    const container = document.getElementById("chatContainer");
-    const thinking = document.createElement("div");
-    thinking.classname = "message bot";
-    thinking.innerHTML = "<em> R2D2 is thinking...</em>"
-    container.prepend(thinking);
-    container.innerHTML = "";
+    try {
+        const res = await fetch("/history", {cache: "no-store"});
+        const data = await res.json();
 
-    data.history.forEach(msg => {
-        const div = document.createElement("div");
-        const formattedMessage = msg.message
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/\n/g, "<br>");
-        
-        div.className = "message " + msg.role;
-        div.innerHTML = `<strong>${msg.role.toUpperCase()}:</strong> ${formattedMessage}`;
-        if (msg.sources && msg.sources.length > 0) {
-             div.innerHTML += `<div class="sources">Sources: ${msg.sources.join(", ")}</div>`;
-         }
-        container.prepend(div);
-    });
+        chatContainer.innerHTML = "";
 
-    container.scrollTop = container.scrollHeight;
+        data.history.forEach(msg => {
+            const div = document.createElement("div");
+            div.className = "chat-message " + (msg.role === "r2d2" ? "bot" : "user");
+            const displayName = msg.role === "r2d2" ? "R2D2" : "USER";
+            div.innerHTML = `<strong>${displayName}:</strong><br>${escapeHtml(msg.message)}`;
+            chatContainer.appendChild(div);
+        });
+
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    } catch (err) {
+        console.error("Failed to fetch chat history:", err);
+    }
 }
 
 document.getElementById("chatForm").onsubmit = async function(e) {
     e.preventDefault();
-
-    const prompt = document.getElementById("prompt").value;
+    const promptInput = document.getElementById("prompt");
+    const prompt = promptInput.value.trim();
     if (!prompt) return;
 
-    // add user message to display immediately
-    chat_history_local = [{role:"user", message:prompt, sources:[]}];
-    await refreshChat();
+    // Show user message immediately
+    const userDiv = document.createElement("div");
+    userDiv.className = "chat-message user";
+    userDiv.innerHTML = `<strong>You:</strong><br>${escapeHtml(prompt)}`;
+    chatContainer.appendChild(userDiv);
+
+    // Show thinking indicator
+    const thinking = document.createElement("div");
+    thinking.id = "thinking";
+    thinking.className = "chat-message bot thinking";
+    thinking.innerHTML = "R2D2 is thinking...";
+    chatContainer.appendChild(thinking);
+
+    chatContainer.scrollTop = chatContainer.scrollHeight;
 
     const formData = new FormData();
     formData.append("prompt", prompt);
 
-    const res = await fetch("/ask", { method: "POST", body: formData });
-    const data = await res.json();
+    try {
+        const res = await fetch("/ask", { method: "POST", body: formData });
+        if (!res.ok) throw new Error("Backend error");
 
-    await refreshChat();
-    document.getElementById("prompt").value = "";
+        const data = await res.json();
+        const t = document.getElementById("thinking");
+        if (t) t.remove();
+
+        await refreshChat();
+        promptInput.value = "";
+    } catch (err) {
+        console.error("Error sending prompt:", err);
+        const t = document.getElementById("thinking");
+        if (t) t.remove();
+        alert("Failed to get response from backend.");
+    }
 };
 
-// Refresh every 5s to pick up responses (simple polling)
-setInterval(refreshChat, 5000);
+// Initial load
+refreshChat();
 </script>
 
 </body>

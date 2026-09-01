@@ -16,12 +16,15 @@ ingestion:
     chunk_overlap: 50
 
 embeddings:
-  provider: "huggingface"
-  huggingface:
+  provider: "HuggingFaceEmbeddings"   # GoogleGenerativeAIEmbeddings | HuggingFaceEmbeddings
+  HuggingFaceEmbeddings:
     model_name: "sentence-transformers/all-MiniLM-L6-v2"
     normalize: true
   ollama:
     model_name:
+    normalize: true
+  GoogleGenerativeAIEmbeddings:
+    model_name: "models/text-embedding-004"
     normalize: true
 
 vector_store:
