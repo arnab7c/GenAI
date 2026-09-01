@@ -1,6 +1,7 @@
 pandas
 dotenv
 python-dotenv
+openpyxl
 
 #====================================
 # Gen AI module

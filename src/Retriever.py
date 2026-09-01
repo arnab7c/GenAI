@@ -33,7 +33,7 @@ class Retriever:
         logger.info("Starting Retriever module.")
 
 # =====================================================
-#
+# Set up LLM Model
 # =====================================================
     def set_llm(self):
         llm_provider = Utility.get_llm_provider()
@@ -59,15 +59,14 @@ class Retriever:
         return llm
 
 # =====================================================
-#
+# Set up RAG Chain
 # =====================================================
     def set_rag_chain(self):
         global embeddings
         llm = self.set_llm()
 
-        # =====================================================
+
         # Embedding Selection
-        # =====================================================
         embedding_type = Utility.get_embedding_type()
 
         if embedding_type == "GoogleGenerativeAIEmbeddings":
@@ -83,10 +82,11 @@ class Retriever:
         else:
             self.logger("Unknown embedding type provided.")
 
+        # Vector DB selection
         vector_db_type = Utility.get_vector_db()
         persist_dir = Utility.get_vector_dir(vector_db_type)
 
-        # set up vector store
+        # set up vector store by dynamically providing collection
         vectorstore = Chroma(
             collection_name=f"GENAI_{embedding_type}",
             embedding_function=embeddings,

@@ -16,7 +16,7 @@ ingestion:
     chunk_overlap: 50
 
 embeddings:
-  provider: "GoogleGenerativeAIEmbeddings"   # GoogleGenerativeAIEmbeddings | HuggingFaceEmbeddings
+  provider: "HuggingFaceEmbeddings"   # GoogleGenerativeAIEmbeddings | HuggingFaceEmbeddings
   HuggingFaceEmbeddings:
     model_name: "sentence-transformers/all-MiniLM-L6-v2"
     normalize: true
@@ -48,7 +48,7 @@ rerank:
   top_k: 4
 
 generation:
-  provider: "google_genai"    # openai | azure_openai | anthropic | ollama | google_genai
+  provider: "ollama"    # openai | azure_openai | anthropic | ollama | google_genai
   ollama:
     model_name: "gemma3"
     max_tokens: 1024

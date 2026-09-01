@@ -1,13 +1,8 @@
 import logging
 import os
-
-from langchain_chroma import Chroma
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.documents import Document
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-
 import src.Utility as Utility
 from threading import Event
 
@@ -44,6 +39,10 @@ class Ingestion:
 
         if source_file_type == "pdf":
             documentList = self.pdf_loader()
+        elif source_file_type == "xlsx" or source_file_type == "xls":
+            documentList = self.excel_loader()
+        elif source_file_type == "txt" or source_file_type == "csv":
+            documentList = self.txt_loader()
         else:
             self.logger.error("Unknown file source type")
             return
@@ -63,6 +62,50 @@ class Ingestion:
         documentList = loader.load()
         self.logger.info(f"Document Loaded. Total Pages: {len(documentList)}")
         return documentList
+
+    # =====================================================
+    # Excel loader function
+    # =====================================================
+    def excel_loader(self) -> list[Document] | None:
+        if self.stop_event.is_set():
+            self.logger.info("Stopped before excel loader start")
+            return
+        try:
+            import pandas as pd
+            data_dir = Utility.get_raw_data_directory()
+            base_dir = Utility.get_base_dir()
+            file_path = os.path.join(base_dir, data_dir, self.source_file)
+            df = pd.read_excel(file_path)
+            documentList = [
+                Document( page_content = row.to_string(),metadata = {"row_idx":idx})
+                for idx, row in df.iterrows()
+            ]
+            self.logger.info(f"Document Loaded. Total Pages: {len(documentList)}")
+            return documentList
+        except Exception as e:
+            self.logger.error(f"Error loading the excel file :{e}")
+            return None
+
+    # =====================================================
+    # Text File loader function
+    # =====================================================
+    def txt_loader(self) -> list[Document] | None:
+        if self.stop_event.is_set():
+            self.logger.info("Stopped before txt loader start")
+            return
+        try:
+            data_dir = Utility.get_raw_data_directory()
+            base_dir = Utility.get_base_dir()
+            file_path = os.path.join(base_dir, data_dir, self.source_file)
+            with open(file_path, "r",encoding="utf-8") as f:
+                content = f.read()
+
+            documentList = [Document(page_content=content, metadata = {"file_name":self.source_file})]
+            self.logger.info(f"Document Loaded. Total Pages: {len(documentList)}")
+            return documentList
+        except Exception as e:
+            self.logger.error(f"Error loading the txt file :{e}")
+            return None
 
 # =====================================================
 # Split document in to chunks based on chunk size defined in base.yaml
@@ -98,11 +141,13 @@ class Ingestion:
         embedding_type = Utility.get_embedding_type()
 
         if embedding_type == "GoogleGenerativeAIEmbeddings":
+            from langchain_google_genai import GoogleGenerativeAIEmbeddings
             model_name = Utility.get_model_name(embedding_type)
             embeddings = GoogleGenerativeAIEmbeddings(
-                model="models/text-embedding-004"
+                model=model_name
             )
         elif embedding_type == "HuggingFaceEmbeddings":
+            from langchain_huggingface import HuggingFaceEmbeddings
             model_name = Utility.get_model_name(embedding_type)
             embeddings = HuggingFaceEmbeddings(
                 model_name=model_name
@@ -116,6 +161,7 @@ class Ingestion:
         vector_db_type = Utility.get_vector_db()
         persist_dir = Utility.get_vector_dir(vector_db_type)
         if vector_db_type == "chroma":
+            from langchain_chroma import Chroma
             Chroma.from_documents(
                 documents=docChunks,
                 embedding=embeddings,
